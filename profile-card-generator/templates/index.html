@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>User Profile Card Generator</title>
+    <meta
+      name="description"
+      content="Create and preview validated user profile cards backed by a Python Flask JSON API with safe plain-text rendering."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#generator" class="brand-mark">Profile Studio</a>
+
+        <nav class="header-nav" aria-label="Primary navigation">
+          <a href="#generator" class="nav-link">Generator</a>
+          <a href="#validation" class="nav-link">Validation Rules</a>
+          <a href="#api" class="nav-link">API Contract</a>
+        </nav>
+
+        <button type="button" id="headerResetBtn" class="btn-header">
+          Reset Form
+        </button>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section class="intro-section" id="generator" aria-labelledby="pageTitle">
+        <p class="intro-kicker">VirtualWorks Full Stack Development Task</p>
+        <h1 id="pageTitle" class="page-title">User Profile Card Generator</h1>
+        <p class="intro-lead">
+          Submit profile details to the Flask JSON API for server-side validation and
+          render the returned profile card safely as plain text.
+        </p>
+      </section>
+
+      <section class="workspace-grid" aria-label="Profile generator workspace">
+        <!-- Left column: Profile form -->
+        <div class="form-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Profile details</h2>
+            <div class="preset-actions" aria-label="Quick fill examples">
+              <button type="button" id="fillValidBtn" class="text-action">
+                Load valid sample
+              </button>
+              <span class="meta-separator" aria-hidden="true">·</span>
+              <button type="button" id="fillHtmlBtn" class="text-action">
+                Test HTML bio
+              </button>
+            </div>
+          </div>
+
+          <form id="profileForm" class="profile-form" novalidate>
+            <div
+              id="formBanner"
+              class="form-banner"
+              role="alert"
+              aria-live="polite"
+              hidden
+            ></div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="nameInput" class="field-label">
+                  Name <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <span class="field-meta" id="nameMeta">Required</span>
+              </div>
+              <input
+                type="text"
+                id="nameInput"
+                name="name"
+                class="field-control"
+                placeholder="e.g. Elena Vance"
+                autocomplete="name"
+                aria-describedby="nameError"
+                required
+              />
+              <p id="nameError" class="field-error" role="alert" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="bioInput" class="field-label">
+                  Bio <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <span
+                  class="field-meta counter-text"
+                  id="bioCounter"
+                  data-max-length="{{ max_bio_length }}"
+                >
+                  0 / {{ max_bio_length }}
+                </span>
+              </div>
+              <textarea
+                id="bioInput"
+                name="bio"
+                rows="4"
+                class="field-control field-textarea"
+                placeholder="Write a concise summary about your role, interests, or background. HTML tags are displayed strictly as plain text."
+                aria-describedby="bioHint bioError"
+                required
+              ></textarea>
+              <p id="bioHint" class="field-hint">
+                Maximum {{ max_bio_length }} characters. Markup like &lt;b&gt;hello&lt;/b&gt; is rendered literally.
+              </p>
+              <p id="bioError" class="field-error" role="alert" hidden></p>
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="imageUrlInput" class="field-label">
+                  Image URL <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <span class="field-meta">HTTPS only</span>
+              </div>
+              <input
+                type="text"
+                id="imageUrlInput"
+                name="imageUrl"
+                class="field-control mono-input"
+                placeholder="https://example.com/images/portrait.jpg"
+                inputmode="url"
+                autocomplete="url"
+                aria-describedby="imageUrlHint imageUrlError"
+                required
+              />
+              <p id="imageUrlHint" class="field-hint">
+                Must start with https:// and include a valid domain name.
+              </p>
+              <p id="imageUrlError" class="field-error" role="alert" hidden></p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="submitBtn" class="btn-primary">
+                <span class="btn-spinner" aria-hidden="true" hidden></span>
+                <span id="submitBtnText">Generate Profile</span>
+              </button>
+              <button type="button" id="resetBtn" class="btn-secondary">
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right column: Profile card preview stage -->
+        <div class="preview-stage" aria-live="polite">
+          <div class="stage-meta-row">
+            <span class="stage-title">Server-rendered preview</span>
+            <span class="stage-status" id="stageStatus">Awaiting submission</span>
+          </div>
+
+          <div class="stage-body">
+            <!-- Empty state -->
+            <div id="emptyState" class="empty-state">
+              <div class="empty-icon-wrap" aria-hidden="true">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <circle cx="9" cy="10" r="2.2" />
+                  <path d="M5.5 17c.8-2 2.1-3 3.5-3s2.7 1 3.5 3" />
+                  <line x1="14" y1="10" x2="18.5" y2="10" />
+                  <line x1="14" y1="13.5" x2="17.5" y2="13.5" />
+                </svg>
+              </div>
+              <h3 class="empty-title">No profile card yet</h3>
+              <p class="empty-copy">
+                Fill in the form and select Generate Profile. Your card will be
+                built here directly from the JSON response returned by
+                <code class="inline-code">POST /profile</code>.
+              </p>
+            </div>
+
+            <!-- Loading skeleton -->
+            <div id="loadingState" class="skeleton-card" hidden>
+              <div class="skeleton-top">
+                <div class="skeleton-avatar"></div>
+                <div class="skeleton-lines">
+                  <div class="skeleton-line skeleton-line-lg"></div>
+                  <div class="skeleton-line skeleton-line-sm"></div>
+                </div>
+              </div>
+              <div class="skeleton-body">
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line skeleton-line-md"></div>
+              </div>
+              <div class="skeleton-divider"></div>
+              <div class="skeleton-line skeleton-line-sm"></div>
+            </div>
+
+            <!-- Server error card -->
+            <div id="errorState" class="error-state-card" hidden>
+              <div class="error-state-head">
+                <svg
+                  class="error-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <span class="error-state-label" id="errorStatusLabel">HTTP 400 · Validation failed</span>
+              </div>
+              <p class="error-state-summary" id="errorSummaryText"></p>
+              <ul class="error-detail-list" id="errorDetailList"></ul>
+            </div>
+
+            <!-- Populated profile card (constructed purely via textContent) -->
+            <div id="cardContainer" class="card-container" hidden></div>
+          </div>
+
+          <details class="response-details" id="responseDetails">
+            <summary class="response-summary">
+              <span>Inspect server JSON response</span>
+              <span class="response-code-meta" id="responseCodeMeta">No request sent</span>
+            </summary>
+            <div class="response-body">
+              <div class="response-toolbar">
+                <span class="response-endpoint">POST /profile</span>
+                <button type="button" id="copyJsonBtn" class="text-action" disabled>
+                  Copy JSON
+                </button>
+              </div>
+              <pre id="jsonOutput" class="json-pre">Submit the form to inspect the JSON payload returned by the backend.</pre>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="docs-section" aria-label="Validation and API documentation">
+        <div class="docs-column" id="validation">
+          <h2 class="section-heading">Server-side validation rules</h2>
+          <p class="section-copy">
+            Native browser blocking is intentionally disabled so every invalid
+            case exercises the Flask endpoint and returns HTTP 400 with structured JSON.
+          </p>
+
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                <th scope="col">Rule</th>
+                <th scope="col">On failure</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono-cell">name</td>
+                <td>Required non-empty string (max 80 chars after trim)</td>
+                <td class="mono-cell status-err">400 Bad Request</td>
+              </tr>
+              <tr>
+                <td class="mono-cell">bio</td>
+                <td>Required non-empty string (max {{ max_bio_length }} chars after trim)</td>
+                <td class="mono-cell status-err">400 Bad Request</td>
+              </tr>
+              <tr>
+                <td class="mono-cell">imageUrl</td>
+                <td>Required valid URL starting with <code class="inline-code">https://</code></td>
+                <td class="mono-cell status-err">400 Bad Request</td>
+              </tr>
+              <tr>
+                <td class="mono-cell">XSS safety</td>
+                <td>Rendered via <code class="inline-code">textContent</code>, never <code class="inline-code">innerHTML</code></td>
+                <td>Plain text output</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="docs-column" id="api">
+          <h2 class="section-heading">API endpoint contract</h2>
+          <p class="section-copy">
+            Send a <code class="inline-code">POST /profile</code> request with
+            <code class="inline-code">Content-Type: application/json</code>.
+            Valid submissions return HTTP 200 and echo the trimmed profile object.
+          </p>
+
+          <pre class="code-block"><code>POST /profile HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Elena Vance",
+  "bio": "Full-stack developer building accessible web apps.",
+  "imageUrl": "https://example.com/images/elena.jpg"
+}</code></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>Profile Studio · VirtualWorks Full Stack Development Internship Task</span>
+        <span>Flask · HTML5 · CSS3 · Vanilla JavaScript</span>
+      </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+  </body>
+</html>

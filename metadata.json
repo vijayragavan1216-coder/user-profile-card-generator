@@ -1,0 +1,6 @@
+{
+  "name": "User Profile Card Generator",
+  "description": "Create and preview validated user profile cards backed by a Python Flask JSON API with safe plain-text rendering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
